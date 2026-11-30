@@ -1,0 +1,21 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.log
+captures/
+.cxx/
+.kotlin/
+.idea/
+.DS_Store
+
+# PlatformIO / ESP32 firmware
+.pio/
+firmware/**/.pio/
+firmware/**/.vscode/
+
+# Windows console device node, never commit
+/CON
