@@ -46,7 +46,7 @@
 | M3-2 | 实时数据曲线：监视页曲线 + 帧解析卡片 | [x] | `ProtocolFieldParser`、`MonitorViewModel.chart/decodedFields`、`Sparkline` |
 | M3-3 | 高级协议编辑器：字段偏移 / 类型 / 缩放 / 单位 | [x] | `ProtocolConfig.fields`、设置页「高级协议字段」、`ProtocolFieldTest`（7 例） |
 | M3-4 | Wi-Fi TCP / UDP | [x] | `WifiTcpTransport`、`WifiUdpTransport`、`ConnectionConfig.host/port`、设备页 Wi-Fi 卡、`WIFI_ESP32` Profile |
-| M3-5 | USB OTG 串口（CDC-ACM） | [x] | `UsbCdcAcmTransport`、`UsbSerialProbe`、设备页 USB 卡、Manifest `android.hardware.usb.host` |
+| M3-5 | USB OTG 串口（CDC-ACM） | [x] | 初版 `UsbCdcAcmTransport`；M5 已替换为通用 `UsbSerialTransport`，设备页 USB 卡与 Manifest `android.hardware.usb.host` 保留 |
 | M3-6 | 多设备连接扩展 | [x] | `ConnectionManager.connections/activeDeviceId/activate/disconnect(deviceId)`、设备页「活动连接」 |
 | M3-7 | 自动化控制任务 | [x] | `AutomationConfig`、`AutomationEngine`（连接边沿触发指令与宏）、设置页「自动化」 |
 | — | 数据库 v2→v3 | [x] | `MIGRATION_2_3` 建 `macro` 表；宏整份 JSON 存列 |
@@ -67,8 +67,24 @@
 
 数据库：M4 未改表结构（仍为 v3）。
 
+
+## M5 USB 转 TTL 串口（USB-TTL 任务书 U1–U7）
+
+| 编号 | 范围 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| U1 | 依赖与串口参数模型：固定 `usb-serial-for-android:3.12.0`（MIT/JitPack），`UsbSerialConfig` 贯通 DeviceProfile / ConnectionConfig / 设置页 / Profile JSON | [x] | `libs.versions.toml`、`settings.gradle.kts`（jitpack）、`UsbSerialConfig.kt`、`UsbSerialConfigTest`（6 例）、`NOTICE`（含 AAR/POM SHA-256） |
+| U2 | 枚举 / 端口 / 授权：按驱动探测 CH340/CP2102/FTDI/PL2303/CDC-ACM，显示驱动族与端口数，权限按设备合并请求，插拔自动刷新 | [x] | `UsbSerialCatalog.kt`、重写 `UsbSerialProbe.kt`（`listDevices/observe/requestPermission/deviceByName`）、`UsbSerialCatalogTest`（4 例） |
+| U3 | USB 串口 Transport：参数应用、DTR/RTS、串行写、读线程、超时、失败关闭、A→B 切换 | [x] | `UsbSerialSession`/`UsbSerialSessionFactoryImpl`、`UsbSerialTransport`、`ConnectionManager.createUsbTransport`、`DataSender.cancelPending`、`UsbSerialTransportTest`（7 例） |
+| U4 | 设备页与控制台：USB 卡片显示实际参数、多端口选择、设置页串口参数区、连接状态显示波特率与格式 | [x] | `DevicesViewModel/Screen`（observe + 端口 chips）、`SettingsScreen`「USB 串口参数」卡、`ConnectionInfo.usbSerial` |
+| U5 | 帮助 / 接线 / 排障：设备页指南新增 USB-TTL 新手章节与专业参数章节，README 增加章节，NOTICE 记录依赖 | [x] | `HandbookConnection.kt`（devices 第 8 节 + 专业第 6 节）、`README.md`「USB 转 TTL 串口」、`NOTICE`、`HelpContentTest` USB 断言 |
+| U6 | 自动检查与回归：三模块单测 + assembleDebug + lintDebug，覆盖参数/权限/插拔/写失败/会话切换 | [x] | `:app:lintDebug` 通过（6 warning / 1 hint，0 error）、115 例测试 0 失败、APK `1.5.0-M5` |
+| U7 | 真机验收：手机 OTG + CH340/CP2102 模块 + MCU 回显 | [~] | **待验证**：本机无 Android 设备与 USB-TTL 模块；验收表见 `TEST_REPORT.md` §12，拿到硬件后按表逐项记录 |
+
+数据库未变更（仍为 v3）：USB 参数随整份 Profile JSON 存储，不需要迁移。
+
 ## 阻塞项 / 待确认
 
 - [ ] 真实 BLE 设备的 Service / Write / Notify UUID（当前用 HM-10、NUS 与自填）。
 - [ ] MCU 实际帧格式是否与 `docs/PROTOCOL.md` 一致。
 - [ ] 是否有真实硬件用于端到端验证（当前全部为代码审查 + Mock + JVM 单测）。
+- [ ] U7：需要手机（支持 OTG）+ CH340 或 CP2102 的 USB-TTL 模块 + MCU 回显程序，逐型号记录。

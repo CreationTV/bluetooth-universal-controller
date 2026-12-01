@@ -31,6 +31,10 @@ data class ConnectionConfig(
     val host: String? = null,
     /** M3: Wi-Fi endpoint port (TCP server or UDP peer). */
     val port: Int = 0,
+    /** U1: USB serial port index inside the device (multi-port adapters); unused elsewhere. */
+    val usbPort: Int = 0,
+    /** U1: line parameters for [TransportType.USB_SERIAL]; ignored by other transports. */
+    val usbSerial: UsbSerialConfig = UsbSerialConfig(),
 ) {
     fun toGattConfigOrNull(): BleGattConfig? {
         val service = serviceUuid ?: return null

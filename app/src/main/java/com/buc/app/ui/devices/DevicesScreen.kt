@@ -265,33 +265,56 @@ fun DevicesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SectionTitle("USB OTG 串口", "${usbDevices.size} 台 CDC 设备")
+                        SectionTitle("USB 串口（OTG）", "${usbDevices.size} 台设备")
                         TextButton(onClick = { viewModel.refreshUsbDevices() }) {
                             Text("刷新", color = BucTextMuted, fontSize = 11.sp)
                         }
                     }
                     if (usbDevices.isEmpty()) {
-                        Text("未发现 CDC-ACM 设备（请用 OTG 线连接并授权 USB 权限）", color = BucTextMuted, fontSize = 11.sp)
+                        Text(
+                            "未发现 USB 串口设备（用 OTG 线连接 CH340 / CP2102 / FTDI 后授权 USB 权限）",
+                            color = BucTextMuted,
+                            fontSize = 11.sp,
+                        )
                     } else {
-                        usbDevices.forEach { device ->
-                            val name = com.buc.bluetooth.device.UsbSerialProbe.displayName(device)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(name, color = BucText, fontSize = 13.sp)
-                                    Text(
-                                        "VID %04X PID %04X".format(device.vendorId, device.productId),
-                                        color = BucTextMuted,
-                                        fontSize = 10.sp,
-                                    )
+                        usbDevices.forEach { info ->
+                            var selectedPort by remember(info.deviceName) { mutableStateOf(0) }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(info.title, color = BucText, fontSize = 13.sp)
+                                        Text(info.subtitle, color = BucTextMuted, fontSize = 10.sp)
+                                        Text(
+                                            "${info.vidPid} · ${info.driverName ?: "未识别"} · ${info.portCount} 端口",
+                                            color = if (info.supported) BucGreen else BucOrange,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.connectUsb(info, selectedPort) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        enabled = info.supported,
+                                    ) { Text(if (info.supported) "连接" else "不支持", fontSize = 12.sp) }
                                 }
-                                OutlinedButton(
-                                    onClick = { viewModel.connectUsb(device) },
-                                    shape = RoundedCornerShape(10.dp),
-                                ) { Text("连接", fontSize = 12.sp) }
+                                if (info.portCount > 1) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        repeat(info.portCount) { index ->
+                                            FilterChip(
+                                                selected = selectedPort == index,
+                                                onClick = { selectedPort = index },
+                                                label = { Text(info.portLabel(index), fontSize = 10.sp) },
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
                             }
                         }
                     }

@@ -97,6 +97,32 @@ internal object HandbookConnection {
                     "本项目统一了两种链路的接口，所以控制台、手柄、协议帧在两种连接上的行为一致；不同的是 BLE 需要先发现服务并订阅通知，APP 会自动完成。",
                 ),
             ),
+            sec(
+                "8. 没有蓝牙？用 USB-TTL 模块（USB 转 TTL，M5 新增）",
+                para(
+                    "如果开发板没有蓝牙，或者你希望有线连接更稳定，可以买一个 USB 转 TTL 串口模块（USB-TTL，常见芯片 CH340、CP2102），用 OTG 线插到手机上，效果和蓝牙串口一样。",
+                ),
+                steps(
+                    null,
+                    "确认手机支持 OTG（系统设置里搜「OTG」，或查手机参数；多数 Android 7 以上机型支持）。",
+                    "接线：模块 TX → 开发板 RX，模块 RX → 开发板 TX，GND → GND。只接这三根也能通信。",
+                    "插上 OTG 线和模块，回到设备页，下拉「USB 串口（OTG）」，列表里会出现你的模块。",
+                    "点「连接」，系统会弹窗询问是否允许访问 USB 设备，选择允许。",
+                    "连接成功后，控制台、手柄、监视器都和蓝牙链路一样使用。",
+                ),
+                glossary(
+                    "常见模块",
+                    "CH340 / CH341" to "最常见的廉价 USB 转 TTL 芯片，模块上常标 CH340。",
+                    "CP2102 / CP2104" to "Silicon Labs 的芯片，稳定性好，常用于官方开发板。",
+                    "FTDI FT232" to "老牌芯片，价格较高，很多工业设备在用。",
+                    "PL2303" to "Prolific 芯片，老模块较多。",
+                    "CDC-ACM" to "开发板自己模拟出的 USB 串口（如 ESP32-S3、STM32），不需要转接芯片。",
+                ),
+                warning(
+                    "接线前先确认开发板电平：3.3V 的 MCU 请把模块跳线切到 3.3V，不要把 5V 电平直接接到 3.3V 引脚上。",
+                    "不要同时用 USB 线和外部电源给同一块板供电，容易回灌烧坏模块或开发板。",
+                ),
+            ),
         ),
         professional = listOf(
             sec(
@@ -107,7 +133,7 @@ internal object HandbookConnection {
                     "BLE GATT" to "需要发现 Service → Characteristic → Descriptor(CCCD) 并订阅通知；写入分 Write With Response / Without Response。",
                     "Wi-Fi TCP" to "面向连接字节流，Nagle 已关闭；单次写入上限 4096 B。",
                     "Wi-Fi UDP" to "无连接数据报，单包上限 1472 B，不保证送达。",
-                    "USB CDC-ACM" to "OTG 主机模式，bulk 端点；需要运行时 USB 权限，行编码默认 115200 8N1。",
+                    "USB CDC-ACM" to "OTG 主机模式，bulk 端点；需要运行时 USB 权限，行编码默认 115200 8N1。M5 起改为通用 USB 串口驱动（CH340/CP2102/FTDI/PL2303/CDC），参数可在 Profile 里配置。",
                 ),
             ),
             sec(
@@ -142,6 +168,24 @@ internal object HandbookConnection {
                     "GATT_ERROR / status=133                         → 连接被占用或底层栈异常，重试前先 close",
                     "SocketTimeoutException                        → TCP 对端未监听或防火墙拦截",
                     "UsbDevice permission denied                   → 未处理 ACTION_USB_PERMISSION 结果",
+                ),
+            ),
+            sec(
+                "6. USB 串口参数与实现（USB-TTL，M5）",
+                bullets(
+                    "依赖：com.github.mik3y:usb-serial-for-android:3.12.0（MIT，JitPack，固定版本；AAR SHA-256 61221d698f71d2e4ac182e7b55ffeee17a01426ebb92e6e3c407b7c6df90f279）。",
+                    "UsbSerialConfig(baudRate=115200, dataBits=8, stopBits=1, parity=NONE, flowControl=NONE, dtr=true, rts=true) 存在 DeviceProfile.usbSerial 里，整份 Profile 以 JSON 入库，不需要数据库迁移。",
+                    "UsbSerialTransport.activeConfig / activePortLabel 表示这条链路『实际生效』的参数：切换 Profile、改设置都不会改已连接链路的参数，必须断开重连才生效。",
+                    "ConnectionInfo.usbSerial 由 activeConfig 填充，activeDevice 显示 deviceId · 115200 8N1；ConnectionConfig 新增 usbPort（多端口模块的端口序号）与 usbSerial。",
+                    "连接前校验波特率 50..3000000、数据位 5..8、停止位 1..2；请求的流控不在 getSupportedFlowControl() 里会直接失败并给出中文原因。",
+                    "写路径：单写 Mutex → UsbSerialSession.write（库内部 SerialTimeoutException 带 bytesTransferred，被转成可读失败原因）；读路径：4096 字节缓冲 + 200 ms 超时循环。",
+                ),
+                code(
+                    "USB 链路排障关键词",
+                    "USB 写入超时              → 线太长/模块供电不足/流控打开但对端未配合 RTS/CTS",
+                    "设备未识别 / driverName=null → 芯片不在支持列表（CH340/CP2102/FTDI/PL2303/CDC-ACM 之外）",
+                    "端口 X 不存在             → 多端口模块的端口序号选错",
+                    "open 后立即断开            → 串口被其它 APP 占用，或 OTG 供电不足",
                 ),
             ),
         ),

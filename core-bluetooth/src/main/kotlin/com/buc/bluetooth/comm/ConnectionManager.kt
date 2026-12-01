@@ -8,7 +8,7 @@ import com.buc.bluetooth.transport.BluetoothTransport
 import com.buc.bluetooth.transport.MockTransport
 import com.buc.bluetooth.transport.SppTransport
 import com.buc.bluetooth.transport.TransportError
-import com.buc.bluetooth.transport.UsbCdcAcmTransport
+import com.buc.bluetooth.transport.UsbSerialTransport
 import com.buc.bluetooth.transport.WifiTcpTransport
 import com.buc.bluetooth.transport.WifiUdpTransport
 import com.buc.protocol.model.ConnectionConfig
@@ -46,6 +46,8 @@ data class ConnectionInfo(
     val active: Boolean,
     val host: String? = null,
     val port: Int = 0,
+    /** Effective USB serial parameters of the live link (spec M5 U4), null for non-USB links. */
+    val usbSerial: com.buc.protocol.model.UsbSerialConfig? = null,
 )
 
 /**
@@ -58,6 +60,8 @@ data class ConnectionInfo(
 class ConnectionManager(
     context: Context,
     private val scope: CoroutineScope,
+    private val usbSerialFactory: com.buc.bluetooth.usb.UsbSerialSessionFactory =
+        com.buc.bluetooth.usb.UsbSerialSessionFactoryImpl(context),
 ) {
 
     private class ManagedConnection(
@@ -183,7 +187,7 @@ class ConnectionManager(
                     LogEntry(
                         timestampMs = System.currentTimeMillis(),
                         direction = LogDirection.INFO,
-                        message = "连接成功 ${connectionLabel(config)}",
+                        message = "连接成功 ${connectionLabel(config, (transport as? UsbSerialTransport)?.activeConfig)}",
                         transportLabel = config.transportType.name,
                     ),
                 )
@@ -274,6 +278,8 @@ class ConnectionManager(
         managed.stateJob = null
         managed.errorJob?.cancel()
         managed.errorJob = null
+        // Queued bytes belong to the link being closed: never replay them on another session.
+        sender.cancelPending()
         runCatching { managed.transport.disconnect() }
         live.remove(key)
         if (_activeTransport.value === managed.transport) {
@@ -286,14 +292,17 @@ class ConnectionManager(
 
     private fun publishConnections() {
         _connections.value = live.entries.map { (_, managed) ->
+            val usbParams = (managed.transport as? UsbSerialTransport)?.activeConfig
+                ?: managed.config.usbSerial.takeIf { managed.config.transportType == TransportType.USB_SERIAL }
             ConnectionInfo(
                 deviceId = managed.config.deviceId,
-                label = connectionLabel(managed.config),
+                label = connectionLabel(managed.config, usbParams),
                 transportType = managed.config.transportType,
                 state = managed.transport.state.value,
                 active = _activeDeviceId.value == managed.config.deviceId,
                 host = managed.config.host,
                 port = managed.config.port,
+                usbSerial = usbParams,
             )
         }
     }
@@ -330,10 +339,14 @@ class ConnectionManager(
         }
     }
 
-    private fun connectionLabel(config: ConnectionConfig): String = when (config.transportType) {
+    private fun connectionLabel(
+        config: ConnectionConfig,
+        usbParams: com.buc.protocol.model.UsbSerialConfig?,
+    ): String = when (config.transportType) {
         TransportType.WIFI_TCP, TransportType.WIFI_UDP ->
             "${config.host ?: "?"}:${config.port}"
-        TransportType.USB_SERIAL -> config.deviceId
+        TransportType.USB_SERIAL ->
+            if (usbParams != null) "${config.deviceId} · ${usbParams.format()}" else config.deviceId
         else -> config.deviceId
     }
 
@@ -363,12 +376,8 @@ class ConnectionManager(
     }
 
     private fun createUsbTransport(config: ConnectionConfig): BluetoothTransport {
-        val usbManager = appContext.getSystemService(Context.USB_SERVICE) as? android.hardware.usb.UsbManager
-            ?: throw IllegalStateException("设备不支持 USB Host")
-        val device = usbManager.deviceList.values.firstOrNull { it.deviceName == config.deviceId }
-            ?: usbManager.deviceList.values.firstOrNull { config.deviceId.startsWith("usb:${it.vendorId}:${it.productId}") }
-            ?: throw IllegalStateException("USB 设备未找到：${config.deviceId}")
-        return UsbCdcAcmTransport(appContext, scope, device)
+        if (config.deviceId.isBlank()) throw IllegalStateException("未选择 USB 串口设备")
+        return UsbSerialTransport(usbSerialFactory, scope)
     }
 
     /** Sends the protocol's stop command, used on screen exit and emergency stop. */

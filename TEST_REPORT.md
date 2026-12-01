@@ -1,6 +1,6 @@
 # 测试与验收报告
 
-版本：**1.4.0-M4** · 日期：2026-11-30 · 环境：Windows 11 / JDK 21 (Temurin 21.0.13.1) /
+版本：**1.5.0-M5** · 日期：2026-12-01 · 环境：Windows 11 / JDK 21 (Temurin 21.0.13.1) /
 Gradle 9.9.3 / AGP 9.5.3 / compileSdk 37.2 / 无真机。
 
 ## 1. 结论摘要
@@ -8,25 +8,27 @@ Gradle 9.9.3 / AGP 9.5.3 / compileSdk 37.2 / 无真机。
 | 项 | 结果 |
 | --- | --- |
 | 构建 | `:app:assembleDebug` **BUILD SUCCESSFUL** |
-| 单元测试 | **97 个用例，0 失败**（core-protocol 83 + core-bluetooth 8 + app 6） |
-| APK | 已产出 `app/build/outputs/apk/debug/app-debug.apk`（15,911,004 B，v1.4.0-M4） |
+| 单元测试 | **115 个用例，0 失败**（core-protocol 89 + core-bluetooth 19 + app 7） |
+| APK | 已产出 `app/build/outputs/apk/debug/app-debug.apk`（15,983,022 B，v1.5.0-M5） |
+| Lint | `:app:lintDebug` **通过**（6 warning / 1 hint / 0 error） |
 | 安装运行 | **未验证**（本机无 Android 设备 / 模拟器） |
 | 真实 SPP / BLE 通信 | **部分验证**：ESP32 调试固件已在 BLE 上用 PC 中央设备跑通（见 §8）；Android App 自身与真机通信仍未验证 |
 | M2 验收（不改源码新建设备配置/布局/映射） | **逻辑与 UI 已实现并通过编译/单测**，实机交互未验证 |
 | M3 七项（宏/曲线/协议字段/Wi-Fi/USB/多设备/自动化） | **逻辑与 UI 已实现并通过编译/单测**，除 ESP32 BLE 外的真机链路未验证 |
+| M5（USB 转 TTL U1–U6 / U7） | U1–U6 已实现并通过编译、单测与 lint；U7 真机（手机 OTG + CH340/CP2102）**待验证** |
 
 ## 2. 构建记录
 
 ```
-命令: gradle.bat :app:assembleDebug :core-protocol:test :core-bluetooth:testDebugUnitTest
-结果: BUILD SUCCESSFUL in 24s
-APK:  app/build/outputs/apk/debug/app-debug.apk  15,911,004 bytes
+命令: gradle.bat :app:assembleDebug :core-protocol:test :core-bluetooth:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug
+结果: BUILD SUCCESSFUL in 1m 26s
+APK:  app/build/outputs/apk/debug/app-debug.apk  15,983,022 bytes
 ```
 
 APK 元数据（`aapt2 dump badging` 实测）：
 
 ```
-package: name='com.buc.controller' versionCode='5' versionName='1.4.0-M4'
+package: name='com.buc.controller' versionCode='6' versionName='1.5.0-M5'
 compileSdkVersion='37'  minSdkVersion:'26'  targetSdkVersion:'37'
 uses-permission: BLUETOOTH(maxSdk 30) / BLUETOOTH_ADMIN(maxSdk 30)
 uses-permission: BLUETOOTH_SCAN(neverForLocation) / BLUETOOTH_CONNECT
@@ -37,7 +39,7 @@ uses-feature: android.hardware.usb.host(required=false)
 
 ## 3. 单元测试明细
 
-### core-protocol（83 例，JVM）
+### core-protocol（89 例，JVM）
 
 | 测试类 | 例数 | 覆盖内容 |
 | --- | --- | --- |
@@ -57,16 +59,25 @@ uses-feature: android.hardware.usb.host(required=false)
 | `MappingDeadZoneTest` | 2 | 死区内输出 0、轴输入重标定（±375 映射、±1000 端点） |
 | `ProtocolFieldTest` | 7 | 有符号/无符号整数、scale+bias、float32+bool、越界跳过、sanitize、format、小端重标定 |
 | `MacroRunnerTest` | 9 | ASCII 指令编码、RAW+DELAY、循环、缺指令失败、坏 HEX、控制帧回验、ASCII 协议、空宏、sanitize |
+| `UsbSerialConfigTest` | 6 | 默认 115200 8N1、format 含校验/流控、sanitized 夹紧、validate 中文错误、XON/XOFF 合法、JSON 往返 |
 
-### core-bluetooth（8 例，JVM + 虚拟时钟）
+### core-bluetooth（19 例，JVM + 虚拟时钟）
 
 | 测试类 | 例数 | 覆盖内容 |
 | --- | --- | --- |
 | `DataSenderTest` | 5 | 正常发送与计数、未连接拒绝、未连接传输拒绝、空负载拒绝、控制包插队 |
 | `ControlSchedulerTest` | 3 | 首次状态变化发控制帧（校验 axis 值）、仅变化模式稳定后停发、急停锁存后发送 Stop 帧 |
+| `UsbSerialCatalogTest` | 4 | VID:PID → CH34x/CP21xx/FTDI/PL2303 映射、驱动类名、fallback、设备行文案 |
+| `UsbSerialTransportTest` | 7 | 参数应用、open 失败关闭并 ERROR、非法参数不创建会话、写成功/失败、incoming 转发、换设备关闭旧会话、空 deviceId 拒绝 |
 
-测试用 `MockTransport` 与 `GatedTransport` 替代真实链路，调度器使用 `runTest` 虚拟时钟，
-因此 30 Hz 周期发送在测试中不需要真实等待。
+测试用 `MockTransport` / `GatedTransport` / `FakeSession` 替代真实链路，调度器使用 `runTest` 虚拟时钟，
+因此 30 Hz 周期发送与 USB 读写都不依赖真实硬件。
+
+### app（7 例，JVM）
+
+| 测试类 | 例数 | 覆盖内容 |
+| --- | --- | --- |
+| `HelpContentTest` | 7 | 每个页面两种模式非空、新手含步骤、含 CODE 示例、关键教程词、12 门课、搜索与收藏、USB-TTL 指南与依赖校验和 |
 
 ## 4. 已知未覆盖
 
@@ -226,3 +237,49 @@ schema 快照在 `app/schemas/com.buc.app.data.db.BucDatabase/{1,2}.json`。
 - 构建 `BUILD SUCCESSFUL`，测试 **97 例 0 失败**，APK 15,911,004 B。
 - 未验证：本机无 Android 设备/模拟器，指南页面滚动、折叠、搜索、收藏的真机交互未验证；
   只验证了编译、内容契约与导航接线。
+
+## 12. M5 USB 转 TTL 串口（2026-12-01）
+
+依据 `User Prompt/USB-TTL/roadmap.md`（U1–U7）。
+
+### 12.1 实现位置
+
+| 任务书要求 | 实现 |
+| --- | --- |
+| U1 依赖与参数模型 | `com.github.mik3y:usb-serial-for-android:3.12.0`（MIT/JitPack，固定版本，`NOTICE` 记录 AAR/POM SHA-256）；`UsbSerialConfig`（波特率 50–3000000 / 数据位 5–8 / 停止位 1–2 / 校验 / 流控 / DTR / RTS）挂在 `ConnectionConfig.usbSerial` 与 `DeviceProfile.usbSerial`，随整份 Profile JSON 入库（数据库仍 v3，无迁移） |
+| U2 枚举 / 端口 / 授权 | `UsbSerialCatalog`（1A86:7523/5523/7522 CH34x、10C4:EA6x CP21xx、0403:600x FTDI、067B:230x PL2303、CDC 0x02/0x0A）；`UsbSerialProbe.listDevices/observe/requestPermission/deviceByName`，权限按设备合并、插拔经 attach/detach 广播刷新 |
+| U3 USB 串口 Transport | `UsbSerialSession` 边界 + `UsbSerialSessionFactoryImpl`（open → setParameters → 流控支持检查 → setFlowControl → DTR/RTS，任一步失败关闭端口与连接）；`UsbSerialTransport`（非法参数直接 ERROR、读循环 4096 B / 200 ms、Mutex 串行写、切设备关闭旧会话）；`ConnectionManager` 的 USB 分支与 `sender.cancelPending()` 保证旧请求不会发到新会话 |
+| U4 设备页与控制台 | 设备页 USB 卡显示名称、VID:PID、驱动族、端口数，多端口用 chips 选择；设置页「USB 串口参数」卡；`ConnectionInfo.usbSerial` 显示该链路**实际**参数（切 Profile 与改设置都不影响已连接链路，重连才生效） |
+| U5 帮助 / 接线 / 排障 | 设备页指南新增新手「USB-TTL」章节（OTG、TX↔RX、共地、电平、供电回灌）与专业章节（参数模型、库版本与校验和、排障关键词）；`README.md` 增加章节；新增 `NOTICE` |
+| U6 自动检查 | 见 12.2；另跑 `:app:lintDebug`（通过：6 warning / 1 hint / 0 error） |
+
+### 12.2 自动化验证结果
+
+```
+:app:assembleDebug            BUILD SUCCESSFUL
+:core-protocol:test           BUILD SUCCESSFUL（89 例）
+:core-bluetooth:testDebugUnitTest  BUILD SUCCESSFUL（19 例）
+:app:testDebugUnitTest        BUILD SUCCESSFUL（7 例）
+:app:lintDebug                通过：0 error / 6 warning / 1 hint
+合计 115 例，0 失败
+APK: app-debug.apk 15,983,022 B，versionCode 6 / versionName 1.5.0-M5
+```
+
+新增/相关测试：`UsbSerialConfigTest`（6）、`UsbSerialCatalogTest`（4）、
+`UsbSerialTransportTest`（7，FakeSession/FakeFactory 覆盖 open 失败清理、参数应用、写失败、
+读转发、A→B 切换、空 deviceId）、`HelpContentTest.devices_guide_covers_usb_serial_bridge`（1）。
+
+### 12.3 U7 真机验收（待验证）
+
+本机没有 Android 手机与 USB-TTL 模块，以下逐项**未实测**，拿到硬件后按表补齐：
+
+| 项目 | 期望 | 结果 |
+| --- | --- | --- |
+| 识别与授权 | 插入 CH340 模块后 `listDevices` 出现，连接时系统弹 USB 权限，允许后 CONNECTED | 待验证 |
+| 控制台双向（115200 8N1） | 发送 `Hello`，MCU 回显收到；MCU 回 `OK`，监视页出现 RX | 待验证 |
+| 控制台双向（9600） | 改 9600 后重连，双向仍正常 | 待验证 |
+| 连续收发 ≥ 10 s | 无内存增长异常，监视页 TX/RX 计数持续增加，无写入失败 | 待验证 |
+| 握手/异常 | 拔出模块 → 状态 ERROR/断开并提示；重新插入可再次连接 | 待验证 |
+| 多设备/多端口 | 同时插两个模块（或 CH340+CP2102），可分别连接并切换活动链路 | 待验证 |
+| 其它链路回归 | SPP / BLE / Wi-Fi / Mock 连接与手柄+急停不受影响 | 待验证 |
+| 芯片覆盖 | CH340、CP2102 实测；FTDI / PL2303 无样品，标「驱动支持，待实测」 | 待验证 |

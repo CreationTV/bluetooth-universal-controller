@@ -66,9 +66,23 @@ class DataSender(
         }
     }
 
+    /**
+     * Drops every queued packet and completes its caller with [SendResult.Cancelled].
+     *
+     * Used when a link is closed or replaced: queued bytes belong to the old session and must
+     * never be handed to a new transport (spec M5 U3, total roadmap T02).
+     */
+    fun cancelPending() {
+        synchronized(this) {
+            controlQueue.forEach { it.result.complete(SendResult.Cancelled) }
+            normalQueue.forEach { it.result.complete(SendResult.Cancelled) }
+            controlQueue.clear()
+            normalQueue.clear()
+        }
+    }
+
     /** Enqueues [data] and suspends until it has been handed to the transport. */
-    suspend fun send(data: ByteArray, priority: SendPriority = SendPriority.NORMAL): SendResult {
-        if (data.isEmpty()) return SendResult.Failure("发送内容为空")
+    suspend fun send(data: ByteArray, priority: SendPriority = SendPriority.NORMAL): SendResult {        if (data.isEmpty()) return SendResult.Failure("发送内容为空")
         val transport = transportProvider() ?: return SendResult.Failure("未连接设备")
         if (transport.state.value != com.buc.protocol.model.ConnectionState.CONNECTED) {
             return SendResult.Failure("设备未连接")

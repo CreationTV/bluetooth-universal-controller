@@ -2,6 +2,51 @@
 
 格式遵循「版本 + 日期 + 分类」。只记录已经真实编译并通过测试的改动。
 
+## 1.5.0-M5 — 2026-12-01
+
+M5 USB 转 TTL 串口：手机通过 OTG 连接 USB-TTL 模块（CH340 / CP2102 / FTDI / PL2303 /
+原生 CDC-ACM）与 MCU 双向通信，控制台、手柄、监视器、协议帧、宏与自动化全部复用同一条
+链路；串口参数（波特率 / 数据位 / 停止位 / 校验 / 流控 / DTR / RTS）随 Device Profile
+保存。原有 SPP / BLE / Wi-Fi / Mock 链路与 97 例测试未改动，新增 18 例测试，合计 115 例。
+
+### 新增
+
+- **依赖**：`com.github.mik3y:usb-serial-for-android:3.12.0`（MIT，JitPack，固定版本），
+  在 `settings.gradle.kts` 显式加入 `https://jitpack.io`；许可证与 AAR/POM SHA-256 记录在
+  `NOTICE`。
+- **参数模型** `core-protocol/.../model/UsbSerialConfig.kt`：`UsbParity`、`UsbFlowControl`、
+  `UsbBaudRates`、`UsbSerialConfig`（`sanitized` / `validate` 中文错误 / `format`），
+  `ConnectionConfig.usbPort/usbSerial`、`DeviceProfile.usbSerial`（整份 JSON 入库，无需迁移）。
+- **枚举与授权** `core-bluetooth/.../device/`：`UsbSerialCatalog`（VID:PID → CH34x / CP21xx /
+  FTDI / PL2303 / CDC-ACM）、重写 `UsbSerialProbe`（`listDevices`、`observe` 监听插拔、
+  `requestPermission` 按设备合并、`deviceByName`）。
+- **传输层** `core-bluetooth/.../usb/`：可测试的 `UsbSerialSession` 边界与
+  `UsbSerialSessionFactoryImpl`（open + setParameters + 流控支持检查 + DTR/RTS，失败关闭
+  端口与连接）；`UsbSerialTransport`（参数校验、读循环、Mutex 串行写、切设备关闭旧会话），
+  由 `ConnectionManager.createUsbTransport` 使用，`ConnectionInfo.usbSerial` 暴露实际参数。
+- **UI**：设备页 USB 卡片（驱动族 / 端口数 / 多端口 chips / 支持状态）、设置页
+  「USB 串口参数」卡（常用波特率 chips、数据位 / 停止位 / 校验 / 流控、DTR/RTS、参数提示）。
+- **帮助与文档**：设备页指南新增「没有蓝牙？用 USB-TTL 模块」新手章节与专业参数章节；
+  `README.md` 增加「USB 转 TTL 串口」章节；新增 `NOTICE`。
+- **测试**：`UsbSerialConfigTest`（6）、`UsbSerialCatalogTest`（4）、`UsbSerialTransportTest`（7）、
+  `HelpContentTest` 新增 USB 断言（1）。
+
+### 修复 / 调整
+
+- `DataSender.cancelPending()`：断开链路或切换会话前先完成并清空队列，避免旧请求发给新会话。
+- `app/src/main/res/values/themes.xml` 移除 `android:windowLightNavigationBar`（API 27 属性，
+  minSdk 26），消除 lint 的 `NewApi` 风险。
+- `UsbCdcAcmTransport.kt` 删除，由 `UsbSerialTransport` 统一替代；`ConnectionManager`
+  的 USB 分支改为库驱动。
+
+### 验证
+
+- 构建：`:app:assembleDebug` **BUILD SUCCESSFUL**；`:app:lintDebug` 通过（6 warning / 1 hint / 0 error）。
+- 测试：**115 例 0 失败**（core-protocol 89 + core-bluetooth 19 + app 7）。
+- APK：15,983,022 B，`versionCode 6` / `versionName 1.5.0-M5`。
+- 未验证：U7 真机（手机 OTG + USB-TTL 模块 + MCU 回显），本机无 Android 设备，见
+  `TEST_REPORT.md` §12。
+
 ## 1.4.0-M4 — 2026-11-30
 
 M4 使用指南：每个主要页面标题栏新增圆形「?」，进入该页完整指南；支持新手 / 专业双层内容、

@@ -1,6 +1,6 @@
 # 蓝牙通用控制终端（Bluetooth Universal Controller）
 
-[![Release](https://img.shields.io/badge/release-1.4.0--M4-22D3EE)](https://github.com/CreationTV/bluetooth-universal-controller/releases)
+[![Release](https://img.shields.io/badge/release-1.5.0--M5-22D3EE)](https://github.com/CreationTV/bluetooth-universal-controller/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF)](https://kotlinlang.org)
 
@@ -9,7 +9,7 @@
 Android 端蓝牙通用控制终端：一套统一通信层同时支持 **经典蓝牙 SPP** 与 **BLE GATT**，
 在其上提供串口控制台、双摇杆虚拟手柄、指令映射、协议配置与通信监视。
 
-当前版本：**1.4.0-M4（M4 使用指南：全页面内嵌帮助、新手/专业双层内容、12 门离线课程、搜索与收藏）**。
+当前版本：**1.5.0-M5（M5 USB 转 TTL：任意 USB 串口芯片（CH340 / CP2102 / FTDI / PL2303 / CDC-ACM）都能当串口用，串口参数随 Profile 保存）**。
 
 > 获取源码：`git clone https://github.com/CreationTV/bluetooth-universal-controller.git`（构建依赖与命令见下文「快速开始」）。
 >
@@ -20,7 +20,7 @@ Android 端蓝牙通用控制终端：一套统一通信层同时支持 **经典
 
 > **English summary**: An Android Bluetooth universal controller (Kotlin, Jetpack Compose,
 > MVVM + Clean Architecture). One transport abstraction covers Classic SPP, BLE GATT, Mock,
-> plus Wi-Fi TCP/UDP and USB CDC-ACM, on top of which the app provides a serial console,
+> plus Wi-Fi TCP/UDP and USB serial (CH340 / CP2102 / FTDI / PL2303 / CDC-ACM), on top of which the app provides a serial console,
 > a dual-stick virtual gamepad with a drag-and-drop layout editor, command mapping,
 > a configurable binary protocol (`AA 55` header, CRC-16/MODBUS), a traffic monitor,
 > macro automation and an in-app manual with novice / pro modes. A matching ESP32
@@ -46,6 +46,7 @@ Android 端蓝牙通用控制终端：一套统一通信层同时支持 **经典
 | 数据库 v1→v2 迁移（旧配置保留） | M2 已实现 |
 | 指令宏、实时曲线、Wi-Fi/USB、多设备、自动化 | M3 已完成（`1.3.0-M3`） |
 | 全页面内嵌使用指南（标题栏「?」）、新手 / 专业双层内容、学习中心 12 门课、帮助搜索与收藏 | M4 已完成（`1.4.0-M4`） |
+| USB 转 TTL 串口（OTG）：CH340 / CP2102 / FTDI / PL2303 / CDC-ACM，参数随 Profile（波特率 / 数据位 / 停止位 / 校验 / 流控 / DTR-RTS） | M5 已完成（`1.5.0-M5`） |
 
 ## 使用指南（M4）
 
@@ -125,6 +126,22 @@ Kotlin Serialization 1.13.0。
 - 已实测：编译烧录、启动自检、BLE 端到端（扫描→连接→心跳→DeviceStatus→ACK）、串口命令。
 
 构建烧录与自检脚本见 [firmware/esp32-debug-bridge/README.md](firmware/esp32-debug-bridge/README.md)。
+
+## USB 转 TTL 串口（M5）
+
+手机没有蓝牙也能连：用 OTG 线把 USB 转 TTL 模块接到手机，模块的 TX/RX/GND 接到 MCU，
+在「设备」页的 **USB 串口（OTG）** 卡片里选择设备并连接即可，控制台/手柄/监视器/协议
+全部复用同一条链路。
+
+- 支持的芯片：CH340/CH341、CP2102/CP2104、FTDI FT232、PL2303，以及原生 CDC-ACM；
+- 串口参数（波特率 50–3000000、数据位 5–8、停止位 1/2、校验、流控、DTR/RTS）在
+  「设置 → USB 串口参数」里随 Profile 保存，默认 115200 8N1；
+- 参数不合法时连接前就会给出中文原因；已连接链路的参数固定，改设置后需断开重连；
+- 接线：模块 TX → MCU RX、模块 RX → MCU TX、GND ↔ GND；3.3V MCU 请切到 3.3V 电平，
+  不要同时用 USB 与外部电源给同一块板供电。
+
+依赖 `com.github.mik3y:usb-serial-for-android:3.12.0`（MIT，JitPack 固定版本），
+许可证与校验和见 [NOTICE](NOTICE)。
 
 ## 文档
 

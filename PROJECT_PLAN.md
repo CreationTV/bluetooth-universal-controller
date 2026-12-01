@@ -76,6 +76,23 @@
 
 数据库未变更（仍为 v3）。本轮未新增权限，帮助内容全部编译进 APK，离线可读。
 
+### M5 USB 转 TTL 串口（已完成代码，U7 待真机，1.5.0-M5）
+
+依据 `User Prompt/USB-TTL/roadmap.md`：用 OTG + USB-TTL 模块让手机与 MCU 有线通信，
+复用控制台 / 手柄 / 监视 / 协议 / 宏 / 自动化，不改现有 SPP/BLE/Wi-Fi 行为。
+
+| 任务书要求 | 交付物 | 验收方式 |
+| --- | --- | --- |
+| U1 依赖与参数模型 | `usb-serial-for-android:3.12.0`（MIT，固定版本）、`UsbSerialConfig`、`DeviceProfile.usbSerial`、`NOTICE` | 依赖解析 + `UsbSerialConfigTest`（6 例）+ JSON 往返 |
+| U2 枚举 / 端口 / 授权 | `UsbSerialCatalog`、重写 `UsbSerialProbe`（listDevices/observe/requestPermission） | `UsbSerialCatalogTest`（4 例） |
+| U3 USB 串口 Transport | `UsbSerialSession` 边界、`UsbSerialSessionFactoryImpl`、`UsbSerialTransport`、`ConnectionManager` USB 分支、`sender.cancelPending()` | `UsbSerialTransportTest`（7 例） |
+| U4 设备页与控制台 | 设备页 USB 卡（驱动族 / 端口 chips）、设置页「USB 串口参数」、`ConnectionInfo.usbSerial` 显示实际参数 | 编译 + 代码审查；实机未验证 |
+| U5 帮助 / 接线 / 排障 | `HandbookConnection` USB-TTL 新手 + 专业章节、README 章节、NOTICE | `HelpContentTest` USB 断言 |
+| U6 自动检查 | 三模块测试 + `:app:assembleDebug` + `:app:lintDebug` | 115 例 0 失败、lint 0 error |
+| U7 真机验收 | — | **待验证**：缺手机 OTG 与 USB-TTL 模块，见 `TEST_REPORT.md` §12.3 |
+
+数据库未变更（仍 v3）；新增依赖已固定版本并记录校验和，JitPack 不可用时可按 `NOTICE` 换 vendored 源码。
+
 ## 3. 阶段节奏
 
 每个里程碑执行 9 步（§22.3）：

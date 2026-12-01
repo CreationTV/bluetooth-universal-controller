@@ -30,7 +30,7 @@
 
 | 包 | 内容 |
 | --- | --- |
-| `model` | `TransportType`、`ConnectionState`、`ConnectionConfig`、`BleGattConfig`、`SendResult`、`DiscoveredDevice` |
+| `model` | `TransportType`、`ConnectionState`、`ConnectionConfig`（含 `usbPort` / `usbSerial` / Wi-Fi host+port）、`BleGattConfig`、`SendResult`、`DiscoveredDevice`、`UsbSerialConfig`（波特率 / 数据位 / 停止位 / 校验 / 流控 / DTR / RTS，`validate` 中文错误）、`UsbParity` / `UsbFlowControl` / `UsbBaudRates` |
 | `protocol` | `Crc16`、`FrameCodec`、`ProtocolFrame`、`PacketAssembler`、`ProtocolField`/`ProtocolFieldParser`（字段偏移解析）、`PayloadNumbers`、`ProtocolEncoder`（按 `ProtocolMode` 编码：二进制 / HEX / ASCII / 自定义帧头+CRC）、`DefaultProtocol`、`HexCodec`、`AsciiCodec` |
 | `control` | `ControlFrame`、`ControlState`、`StickMath`、`JoystickConfig` |
 | `command` | `ButtonBits`、`ButtonEventType`、`CommandMapping`、`CommandMapper`、`MappingRule` |
@@ -45,11 +45,12 @@
 
 | 包 | 内容 |
 | --- | --- |
-| `transport` | `BluetoothTransport` 接口、`AbstractTransport`、`SppTransport`、`BleTransport`、`WifiTcpTransport`、`WifiUdpTransport`、`UsbCdcAcmTransport`、`MockTransport` |
+| `transport` | `BluetoothTransport` 接口、`AbstractTransport`、`SppTransport`、`BleTransport`、`WifiTcpTransport`、`WifiUdpTransport`、`UsbSerialTransport`（M5，库驱动）、`MockTransport` |
 | `gatt` | `GattOperationQueue`：CompletableDeferred 串行化 GATT 异步操作 |
 | `comm` | `DataSender`（双优先级队列）、`DataReceiver`（组包）、`RateWindow`（收发频率）、`LogEntry`、`CommunicationStats`、`ConnectionManager`（M3 起多链路：`connections`/`activeDeviceId`/`activate`） |
 | `control` | `ControlScheduler`：变化发送 / 周期发送 / 心跳 / 停止命令（统一走 `ProtocolEncoder`） |
-| `device` | `BluetoothScanner`（经典广播 + BLE 扫描）、`BluetoothPermissions`、`UsbSerialProbe`（CDC-ACM 识别与权限） |
+| `device` | `BluetoothScanner`（经典广播 + BLE 扫描）、`BluetoothPermissions`、`UsbSerialProbe`（USB 串口枚举/权限/插拔）、`UsbSerialCatalog`（VID:PID → 驱动族） |
+| `usb` | `UsbSerialSession` / `UsbSerialSessionFactory`（可测试边界）、`UsbSerialSessionFactoryImpl`（包装 usb-serial-for-android） |
 
 ### app
 

@@ -1,11 +1,11 @@
 package com.buc.app.ui.devices
 
-import android.hardware.usb.UsbDevice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buc.app.di.AppContainer
 import com.buc.bluetooth.comm.ConnectOutcome
 import com.buc.bluetooth.comm.ConnectionInfo
+import com.buc.bluetooth.device.UsbSerialDeviceInfo
 import com.buc.bluetooth.device.UsbSerialProbe
 import com.buc.protocol.model.ConnectionConfig
 import com.buc.protocol.model.ConnectionState
@@ -59,12 +59,15 @@ class DevicesViewModel(private val container: AppContainer) : ViewModel() {
     private val _wifiUdp = MutableStateFlow(false)
     val wifiUdp: StateFlow<Boolean> = _wifiUdp.asStateFlow()
 
-    private val _usbDevices = MutableStateFlow<List<UsbDevice>>(emptyList())
-    val usbDevices: StateFlow<List<UsbDevice>> = _usbDevices.asStateFlow()
+    private val _usbDevices = MutableStateFlow<List<UsbSerialDeviceInfo>>(emptyList())
+    val usbDevices: StateFlow<List<UsbSerialDeviceInfo>> = _usbDevices.asStateFlow()
 
     init {
         manager.lastError
         refreshUsbDevices()
+        viewModelScope.launch {
+            UsbSerialProbe.observe(container.appContext).collect { _usbDevices.value = it }
+        }
     }
 
     fun setWifiHost(value: String) {
@@ -112,43 +115,50 @@ class DevicesViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** Re-reads attached CDC devices (M3-5). */
+    /** Re-reads attached USB serial devices (M5 U2). */
     fun refreshUsbDevices() {
-        _usbDevices.value = UsbSerialProbe.listCdcDevices(container.appContext)
+        _usbDevices.value = UsbSerialProbe.listDevices(container.appContext)
     }
 
-    /** Requests permission and connects one USB serial device. */
-    fun connectUsb(device: UsbDevice) {
+    /** Requests permission and connects one USB serial device + port (M5 U2/U4). */
+    fun connectUsb(info: UsbSerialDeviceInfo, portIndex: Int = 0) {
         refreshUsbDevices()
         val context = container.appContext
+        val device = UsbSerialProbe.deviceByName(context, info.deviceName)
+        if (device == null) {
+            _toast.value = "USB 设备已拔出"
+            return
+        }
         if (!UsbSerialProbe.hasPermission(context, device)) {
             UsbSerialProbe.requestPermission(context, device) { granted ->
                 if (granted) {
-                    connectUsbNow(device)
+                    connectUsbNow(info, portIndex)
                 } else {
                     _toast.value = "USB 权限被拒绝"
                 }
             }
             return
         }
-        connectUsbNow(device)
+        connectUsbNow(info, portIndex)
     }
 
-    private fun connectUsbNow(device: UsbDevice) {
+    private fun connectUsbNow(info: UsbSerialDeviceInfo, portIndex: Int) {
         viewModelScope.launch {
             val profile = container.activeProfile.value
             val config = ConnectionConfig(
-                deviceId = device.deviceName,
+                deviceId = info.deviceName,
                 transportType = TransportType.USB_SERIAL,
+                usbPort = portIndex,
+                usbSerial = profile.usbSerial,
             )
             val outcome = manager.connect(config, profile.protocol)
             _toast.value = when (outcome) {
-                ConnectOutcome.Connected -> "已连接 USB 串口 ${UsbSerialProbe.displayName(device)}"
+                ConnectOutcome.Connected -> "已连接 ${info.title}（${profile.usbSerial.format()}）"
                 is ConnectOutcome.Failed -> outcome.message
             }
             container.connectionHistoryRepository.record(
-                deviceId = device.deviceName,
-                deviceName = UsbSerialProbe.displayName(device),
+                deviceId = info.deviceName,
+                deviceName = info.title,
                 transportType = TransportType.USB_SERIAL.name,
                 success = outcome is ConnectOutcome.Connected,
                 message = (outcome as? ConnectOutcome.Failed)?.message,

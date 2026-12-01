@@ -16,8 +16,8 @@ android {
         applicationId = "com.buc.controller"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4.0-M4"
+        versionCode = 6
+        versionName = "1.5.0-M5"
         vectorDrawables {
             useSupportLibrary = true
         }

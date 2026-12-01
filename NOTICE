@@ -1,0 +1,55 @@
+# NOTICE — 第三方组件与许可证
+
+本项目（Bluetooth Universal Controller）以 **GNU General Public License v3.0** 发布，
+见 [LICENSE](LICENSE)。
+
+下面列出运行时依赖的第三方组件及其许可证。分发本项目或其修改版时，请保留本文件。
+
+## usb-serial-for-android 3.12.0
+
+- 组件：`com.github.mik3y:usb-serial-for-android`
+- 版本：`3.12.0`（`gradle/libs.versions.toml` 中的 `usbSerial`，固定版本）
+- 来源：https://github.com/mik3y/usb-serial-for-android
+- 获取方式：JitPack（`https://jitpack.io`），模块 `core-bluetooth` 以 `implementation` 引用
+- 许可证：MIT
+- 校验和（本次审计，2026-12-01）：
+  - `usb-serial-for-android-3.12.0.aar`（68,325 B）
+    `sha256=61221d698f71d2e4ac182e7b55ffeee17a01426ebb92e6e3c407b7c6df90f279`
+  - `usb-serial-for-android-3.12.0.pom`（1,733 B）
+    `sha256=0716b8113de71328f95f7ce0dc5254ceec4bd07773c95fcbfcb5b0272c5727ce`
+- 用途：Android USB Host 下的 CH34x / CP21xx / FTDI / PL2303 / CDC-ACM 串口驱动，
+  项目用它实现「USB 转 TTL 串口」传输层（M5）。
+- 说明：JitPack 按需构建产物，若上游标签被重新构建，校验和可能变化；升级或重新构建前
+  请重新核对上述 SHA-256。若需要完全可复现的构建，可将源码以 git submodule 或源码包
+  形式 vendored 进仓库。
+
+```
+MIT License
+
+Copyright (c) 2011-2013 Google Inc.
+Copyright (c) 2013 Mike Wakerly
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+## 其它
+
+- AndroidX、Jetpack Compose、Room、DataStore、Kotlin 标准库与 kotlinx 系列库：
+  Apache License 2.0，由 Google / JetBrains 发布。
+- ESP32 调试固件（`firmware/`）依赖 Arduino-ESP32 core 与 ESP-IDF，均为 Apache License 2.0。

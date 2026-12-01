@@ -50,6 +50,10 @@ import com.buc.app.ui.theme.BucText
 import com.buc.app.ui.theme.BucTextMuted
 import com.buc.protocol.model.BleWriteType
 import com.buc.protocol.model.TransportType
+import com.buc.protocol.model.UsbBaudRates
+import com.buc.protocol.model.UsbFlowControl
+import com.buc.protocol.model.UsbParity
+import com.buc.protocol.model.UsbSerialConfig
 import com.buc.protocol.profile.ProtocolMode
 import com.buc.protocol.protocol.LineEnding
 import com.buc.protocol.protocol.ProtocolFieldType
@@ -236,6 +240,140 @@ fun SettingsScreen(
                     fontSize = 10.sp,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+            }
+
+            if (draft.transportType == TransportType.USB_SERIAL) {
+                Spacer(Modifier.height(12.dp))
+                SectionTitle("USB 串口参数", badge = "M5 · OTG")
+                BucCard {
+                    var baudText by remember(draft.id, draft.transportType) {
+                        mutableStateOf(draft.usbSerial.baudRate.toString())
+                    }
+                    OutlinedTextField(
+                        value = baudText,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }.take(7)
+                            baudText = digits
+                            digits.toIntOrNull()?.let { value ->
+                                viewModel.update { p ->
+                                    p.copy(usbSerial = p.usbSerial.copy(baudRate = value))
+                                }
+                            }
+                        },
+                        label = { Text("波特率（50–3000000）") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        UsbBaudRates.COMMON.forEach { rate ->
+                            FilterChip(
+                                selected = draft.usbSerial.baudRate == rate,
+                                onClick = {
+                                    baudText = rate.toString()
+                                    viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(baudRate = rate)) }
+                                },
+                                label = { Text(rate.toString(), fontSize = 10.sp) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("数据位", color = BucTextMuted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(5, 6, 7, 8).forEach { bits ->
+                            FilterChip(
+                                selected = draft.usbSerial.dataBits == bits,
+                                onClick = { viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(dataBits = bits)) } },
+                                label = { Text(bits.toString(), fontSize = 10.sp) },
+                            )
+                        }
+                    }
+                    Text("停止位", color = BucTextMuted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(1, 2).forEach { bits ->
+                            FilterChip(
+                                selected = draft.usbSerial.stopBits == bits,
+                                onClick = { viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(stopBits = bits)) } },
+                                label = { Text(bits.toString(), fontSize = 10.sp) },
+                            )
+                        }
+                    }
+                    Text("校验", color = BucTextMuted, fontSize = 11.sp)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        UsbParity.entries.forEach { parity ->
+                            FilterChip(
+                                selected = draft.usbSerial.parity == parity,
+                                onClick = { viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(parity = parity)) } },
+                                label = { Text(parity.label, fontSize = 10.sp) },
+                            )
+                        }
+                    }
+                    Text("流控", color = BucTextMuted, fontSize = 11.sp)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        UsbFlowControl.entries.forEach { flow ->
+                            FilterChip(
+                                selected = draft.usbSerial.flowControl == flow,
+                                onClick = { viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(flowControl = flow)) } },
+                                label = { Text(flow.label, fontSize = 10.sp) },
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text("DTR", color = BucText, fontSize = 12.sp)
+                            Text("连接后拉高（部分板子用它进下载模式）", color = BucTextMuted, fontSize = 10.sp)
+                        }
+                        Switch(
+                            checked = draft.usbSerial.dtr,
+                            onCheckedChange = { on ->
+                                viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(dtr = on)) }
+                            },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text("RTS", color = BucText, fontSize = 12.sp)
+                            Text("连接后拉高", color = BucTextMuted, fontSize = 10.sp)
+                        }
+                        Switch(
+                            checked = draft.usbSerial.rts,
+                            onCheckedChange = { on ->
+                                viewModel.update { p -> p.copy(usbSerial = p.usbSerial.copy(rts = on)) }
+                            },
+                        )
+                    }
+                    val validateMessage = draft.usbSerial.validate()
+                    Text(
+                        if (validateMessage == null) {
+                            "当前参数：${draft.usbSerial.format()}（连接后生效，切换 Profile 需重新连接）"
+                        } else {
+                            validateMessage
+                        },
+                        color = if (validateMessage == null) BucTextMuted else BucRed,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))

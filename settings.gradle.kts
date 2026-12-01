@@ -4,6 +4,7 @@ pluginManagement {
         maven("https://maven.aliyun.com/repository/google")
         google()
         mavenCentral()
+        maven("https://jitpack.io")
         gradlePluginPortal()
     }
 }
@@ -15,6 +16,7 @@ dependencyResolutionManagement {
         maven("https://maven.aliyun.com/repository/google")
         google()
         mavenCentral()
+        maven("https://jitpack.io")
     }
 }
 

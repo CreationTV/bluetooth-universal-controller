@@ -6,6 +6,7 @@ import com.buc.protocol.control.JoystickConfig
 import com.buc.protocol.layout.GamepadLayout
 import com.buc.protocol.model.BleWriteType
 import com.buc.protocol.model.TransportType
+import com.buc.protocol.model.UsbSerialConfig
 import com.buc.protocol.protocol.LineEnding
 import com.buc.protocol.protocol.ProtocolField
 import kotlinx.serialization.Serializable
@@ -86,6 +87,8 @@ data class DeviceProfile(
     /** M3: Wi-Fi TCP/UDP endpoint. */
     val host: String = "",
     val port: Int = 0,
+    /** U1: USB OTG serial line parameters (baud rate, framing, flow control, DTR/RTS). */
+    val usbSerial: UsbSerialConfig = UsbSerialConfig(),
     val protocol: ProtocolConfig = ProtocolConfig.DEFAULT,
     val joystick: JoystickConfig = JoystickConfig.DEFAULT,
     val layout: GamepadLayout = GamepadLayout.DEFAULT,
@@ -104,6 +107,7 @@ data class DeviceProfile(
         name = name.take(64).ifBlank { "未命名设备" },
         host = host.trim().take(64),
         port = port.coerceIn(0, 65_535),
+        usbSerial = usbSerial.sanitized(),
         automation = automation.sanitized(),
         serviceUuid = serviceUuid.trim(),
         writeCharacteristicUuid = writeCharacteristicUuid.trim(),

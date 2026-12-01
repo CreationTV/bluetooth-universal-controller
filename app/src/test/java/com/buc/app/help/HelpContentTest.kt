@@ -64,6 +64,24 @@ class HelpContentTest {
     }
 
     @Test
+    fun devices_guide_covers_usb_serial_bridge() {
+        val devices = HelpRepository.topic(PageGuideId.DEVICES)
+        fun sectionText(level: HelpLevel) = devices.sections(level).joinToString("\n") { section ->
+            (listOf(section.title) + section.blocks.flatMap { block ->
+                listOfNotNull(block.title) + block.lines + block.pairs.flatMap { listOf(it.first, it.second) }
+            }).joinToString("\n")
+        }
+        val novice = sectionText(HelpLevel.NOVICE)
+        assertTrue("新手指南缺少 USB 转 TTL", novice.contains("USB 转 TTL"))
+        assertTrue(novice.contains("CH340"))
+        val pro = sectionText(HelpLevel.PRO)
+        assertTrue("专业指南缺少 USB 串口参数", pro.contains("UsbSerialConfig"))
+        assertTrue(pro.contains("usb-serial-for-android"))
+        assertTrue(pro.contains("61221d698f71d2e4ac182e7b55ffeee17a01426ebb92e6e3c407b7c6df90f279"))
+        assertTrue(HelpRepository.search("USB-TTL").any { it.kind == HelpHitKind.GUIDE && it.id == PageGuideId.DEVICES.id })
+    }
+
+    @Test
     fun learning_center_ships_twelve_courses() {
         val courses = HelpRepository.courses
         assertEquals(12, courses.size)
